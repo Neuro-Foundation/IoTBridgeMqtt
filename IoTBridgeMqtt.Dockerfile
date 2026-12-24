@@ -3,6 +3,10 @@ FROM mcr.microsoft.com/dotnet/runtime-deps:8.0
 VOLUME ["/var/lib/IoT Gateway"]
 WORKDIR "/opt/IoTGateway/"
 
+ARG FILES_DB_SALT
+ENV FILES_DB_SALT=""
+LABEL env.FILES_DB_SALT="Long random text used to encrypt passwords stored by the bridge. Required. Keep it secret, and do not change it."
+
 ARG XMPP_HOST
 ENV XMPP_HOST=""
 LABEL env.XMPP_HOST="XMPP broker to connect to."
@@ -49,7 +53,7 @@ LABEL env.MQTT_USERNAME="Name of account."
 
 ARG MQTT_PASSWORD
 ENV MQTT_PASSWORD=""
-LABEL env.MQTT_PASSWORD="Password of account. If creating an account, this variable is optional. If not available, a secure password will be generated."
+LABEL env.MQTT_PASSWORD="Password of account. Can be empty, if no account is used."
 
 ARG REGISTRY_LOCATION
 ENV REGISTRY_LOCATION=""
@@ -111,6 +115,7 @@ COPY [ \
 	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libhostpolicy.so", \
 	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libmscordaccore.so", \
 	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libmscordbi.so", \
+	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libSkiaSharp.so", \
 	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libSystem.Globalization.Native.so", \
 	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libSystem.IO.Compression.Native.so", \
 	"ConsoleBridge/bin/Release/PublishOutputLinux/linux-x64/libSystem.Native.so", \

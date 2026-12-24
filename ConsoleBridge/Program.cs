@@ -57,6 +57,9 @@ internal class Program
 	private static ProvisioningClient? provisioningClient = null;
 	private static BobClient? bobClient = null;
 	private static ChatServer? chatServer = null;
+	private static readonly CancellationTokenSource stopping = new();
+	private static PosixSignalRegistration? stopSignal = null;
+	private static bool initialized = false;
 
 	private static async Task Main()
 	{
@@ -91,6 +94,21 @@ internal class Program
 				typeof(XmppBrokerNode).GetTypeInfo().Assembly,
 				typeof(Hashes).GetTypeInfo().Assembly,
 				typeof(Program).GetTypeInfo().Assembly);
+
+			#endregion
+
+			#region Stop signal
+
+			// Docker sends SIGTERM to stop a container, and kills the bridge, if it has not ended within a few seconds. Other service managers
+			// work in the same way. Outside of a container, the bridge might wait for input on the console, until it has been initialized. In
+			// that case, the signal ends the process directly.
+
+			stopSignal = PosixSignalRegistration.Create(PosixSignal.SIGTERM, (e) =>
+			{
+				e.Cancel = initialized || RunningInsideContainer();
+				Log.Informational("Stop signal received.");
+				stopping.Cancel();
+			});
 
 			#endregion
 
@@ -137,6 +155,31 @@ internal class Program
 			string XmppApiSecret = await EnvironmentSettings.GetAsync("XMPP_APISECRET", "XmppApiSecret", string.Empty);
 			bool Updated = false;
 
+			if (RunningInsideContainer() &&
+				!string.IsNullOrEmpty(XmppHost) &&
+				!string.IsNullOrEmpty(XmppUserName) &&
+				string.IsNullOrEmpty(XmppPasswordHash))
+			{
+				// If no password is provided, a generated password is used. It is persisted, to be available the next time the container is started.
+
+				XmppPasswordHash = await RuntimeSettings.GetAsync("XmppPasswordHash", string.Empty);
+				XmppPasswordHashMethod = await RuntimeSettings.GetAsync("XmppPasswordHashMethod", string.Empty);
+
+				if (string.IsNullOrEmpty(XmppPasswordHash))
+				{
+					using RandomNumberGenerator Rnd = RandomNumberGenerator.Create();
+					byte[] Bin = new byte[32];  // 256 random bits
+
+					Rnd.GetBytes(Bin);
+					XmppPasswordHash = Hashes.BinaryToString(Bin);
+					XmppPasswordHashMethod = string.Empty;
+
+					await RuntimeSettings.SetAsync("XmppPasswordHash", XmppPasswordHash);
+				}
+
+				Log.Informational("No XMPP password provided. Using a generated password.");
+			}
+
 			while (true)
 			{
 				if (!string.IsNullOrEmpty(XmppHost) && !string.IsNullOrEmpty(XmppUserName) && !string.IsNullOrEmpty(XmppPasswordHash))
@@ -182,9 +225,9 @@ internal class Program
 						};
 
 						Log.Informational("Connecting to " + xmppClient.Host + ":" + xmppClient.Port.ToString());
-						await xmppClient.Connect();
+						await xmppClient.Connect().WaitAsync(stopping.Token);
 
-						switch (await xmppClient.WaitStateAsync(10000, XmppState.Connected, XmppState.Error, XmppState.Offline))
+						switch (await xmppClient.WaitStateAsync(10000, XmppState.Connected, XmppState.Error, XmppState.Offline).WaitAsync(stopping.Token))
 						{
 							case 0: // Connected
 								break;
@@ -210,7 +253,7 @@ internal class Program
 
 						break;
 					}
-					catch (Exception ex)
+					catch (Exception ex) when (!stopping.IsCancellationRequested)
 					{
 						Log.Error("Unable to connect to XMPP Network. The following error was reported:\r\n\r\n" + ex.Message);
 					}
@@ -339,7 +382,7 @@ internal class Program
 
 							_ = Task.Delay(10000).ContinueWith((_) => ConnectionResult.TrySetException(new TimeoutException()));
 
-							await ConnectionResult.Task;
+							await ConnectionResult.Task.WaitAsync(stopping.Token);
 
 							SafeDispose(ref MqttClient);
 
@@ -354,7 +397,7 @@ internal class Program
 
 							break;
 						}
-						catch (Exception ex)
+						catch (Exception ex) when (!stopping.IsCancellationRequested)
 						{
 							Log.Error("Unable to connect to MQTT Network. The following error was reported:\r\n\r\n" + ex.Message);
 						}
@@ -507,16 +550,16 @@ internal class Program
 
 			Log.Informational("Initialization complete. Press Ctrl+C to exit.");
 
-			bool Running = true;
+			initialized = true;
 
 			Console.CancelKeyPress += (_, e) =>
 			{
-				Running = false;
 				e.Cancel = true;
+				stopping.Cancel();
 			};
 
-			while (Running)
-				await Task.Delay(1000);
+			while (!stopping.IsCancellationRequested)
+				await Task.Delay(100);
 		}
 		catch (Exception ex)
 		{
@@ -534,6 +577,8 @@ internal class Program
 			await Log.TerminateAsync();
 
 			await Types.StopAllModules();
+
+			SafeDispose(ref stopSignal);
 		}
 	}
 

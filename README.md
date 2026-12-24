@@ -21,10 +21,11 @@ that can be run on most operating systems. Basic configuration is performed usin
 console interface during the first execution, and persisted. You can also provide the
 corresponding configuration using environment variables, making it possible to run the
 bridge as a container. If an environmental variable is missing, the user will be prompted
-to input the value on the console.
+to input the value on the console, unless the bridge runs in a container.
 
 | Environmental Variable    | Type    | Description                                                                                                           |
 |:--------------------------|:--------|:----------------------------------------------------------------------------------------------------------------------|
+| `FILES_DB_SALT`           | String  | Long random text used to encrypt passwords stored by the bridge. Required on Linux and macOS. Do not change it.       |
 | `XMPP_HOST`               | String  | XMPP Host name                                                                                                        |
 | `XMPP_PORT`				| Integer | Port number to use when connecting to XMPP (default is `5222`)                                                        |
 | `XMPP_USERNAME`			| String  | User name to use when connecting to XMPP.                                                                             |
@@ -36,7 +37,7 @@ to input the value on the console.
 | `MQTT_TLS`                | String  | If TLS encryption is to be used when connecting to the MQTT broker.	                                                  |
 | `MQTT_PORT`               | String  | Port number to use when connecting to MQTT (default is `1883` for unencrypted MQTT and 8883 for encrypted MQTT).      |
 | `MQTT_USERNAME`           | String  | User name to use when connecting to MQTT. Can be empty if no user credentials are provided.                           |
-| `MQTT_PASSWORD`           | String  | Password to use when connecting to XMPP. Can be empty if no user credentials are provided.                            |
+| `MQTT_PASSWORD`           | String  | Password to use when connecting to MQTT. Can be empty if no user credentials are provided.                            |
 | `REGISTRY_COUNTRY`		| String  | Country where the bridge is installed.                                                                                |
 | `REGISTRY_REGION`			| String  | Region where the bridge is installed.                                                                                 |
 | `REGISTRY_CITY`			| String  | City where the bridge is installed.                                                                                   |
@@ -51,13 +52,23 @@ to input the value on the console.
 
 ### Running in a Docker container
 
-You can run the bridge in a Docker container. When doing so it is important to either configure all
-settings via the environment variables, or to redirect `stdin` and allocate a `TTY`. You do this
-using the `-it` switch to `docker run`. For example:
+You can run the bridge in a Docker container. The bridge does not read input from the console when it
+runs in a container. All settings must therefore be provided using environment variables. If required
+settings are missing, or if the bridge is unable to connect, it logs an error and stops. Provide at
+least the following variables:
 
-```bash
-docker run -it iot-bridge-mqtt
-```
+*	`XMPP_HOST` and `XMPP_USERNAME`, as well as `XMPP_PASSWORD` if the account already exists. To create
+	a new account, provide `XMPP_APIKEY` and `XMPP_APISECRET`. The password is then optional.
+
+*	`MQTT_HOST`, when the bridge is started the first time, as well as `MQTT_USERNAME` and `MQTT_PASSWORD`
+	if the broker requires them. The bridge then creates an `MQTT Broker` node, and uses the settings of
+	that node from then on.
+
+*	`REGISTRY_LOCATION`, set to `true`. Without it, the bridge is not registered, and you cannot claim
+	ownership of it. Also provide the `REGISTRY_` variables that describe where the bridge is installed.
+
+*	`FILES_DB_SALT`. Use a long random text, keep it secret, and do not change it. If it changes, the
+	bridge can no longer use its `MQTT Broker` node.
 
 #### Setting up persistent storage
 
@@ -76,8 +87,7 @@ docker run -it --env-file IoTBridgeMqtt.env -v /my/local/folder:/var/lib/IoT\ Ga
 ```
 
 **Note**: If providing credentials, make sure the file is not accessible by others, and make sure it
-is not checked in to any repository. An alternative to providing credentials in an environment file, 
-is to enable standard and terminal input, and provide it via the prompt (see above).
+is not checked in to any repository.
 
 Claiming ownership of bridge
 -------------------------------

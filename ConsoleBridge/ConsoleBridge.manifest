@@ -13,6 +13,7 @@
 	<Assembly fileName="libhostpolicy.so"/>
 	<Assembly fileName="libmscordaccore.so"/>
 	<Assembly fileName="libmscordbi.so"/>
+	<Assembly fileName="libSkiaSharp.so"/>
 	<Assembly fileName="libSystem.Globalization.Native.so"/>
 	<Assembly fileName="libSystem.IO.Compression.Native.so"/>
 	<Assembly fileName="libSystem.Native.so"/>
@@ -258,6 +259,7 @@
 	<Assembly fileName="WindowsBase.dll"/>
 	<From image="mcr.microsoft.com/dotnet/runtime-deps:8.0"/>
 	<Volume path="/var/lib/IoT Gateway"/>
+	<Variable name="FILES_DB_SALT" default="" label="Long random text used to encrypt passwords stored by the bridge. Required. Keep it secret, and do not change it."/>
 	<Variable name="XMPP_HOST" default="" label="XMPP broker to connect to."/>
 	<Variable name="XMPP_PORT" default="5222" label="Optional Port number to use when connecting to host. (If C2S binding has been selected.) If not provided, the default port number will be used."/>
 	<Variable name="XMPP_USERNAME" default="" label="Name of account."/>
@@ -269,7 +271,7 @@
 	<Variable name="MQTT_TLS" default="true" label="If MQTT connection should use TLS."/>
 	<Variable name="MQTT_PORT" default="8883" label="Optional Port number to use when connecting to host."/>
 	<Variable name="MQTT_USERNAME" default="" label="Name of account."/>
-	<Variable name="MQTT_PASSWORD" default="" label="Password of account. If creating an account, this variable is optional. If not available, a secure password will be generated."/>
+	<Variable name="MQTT_PASSWORD" default="" label="Password of account. Can be empty, if no account is used."/>
 	<Variable name="REGISTRY_LOCATION" default="" label="'true' or '1' if bridge has a location, 'false' or '0' if the bridge does not have a location."/>
 	<Variable name="REGISTRY_COUNTRY" default="" label="Country to register in Thing Registry."/>
 	<Variable name="REGISTRY_REGION" default="" label="Region to register in Thing Registry."/>
