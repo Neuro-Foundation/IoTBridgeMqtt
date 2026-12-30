@@ -13,7 +13,17 @@ if errorlevel 1 goto Error
 	-s "/opt/IoTGateway/ConsoleBridge" ^
 	-m ConsoleBridge\bin\Release\PublishOutputLinux\linux-x64\ConsoleBridge.manifest
 
+docker desktop start
+if errorlevel 1 goto Error
+
 docker build -f IoTBridgeMqtt.Dockerfile -t iot-bridge-mqtt:latest .
+if errorlevel 1 goto Error
+
+docker login tagroot.io
+
+docker tag iot-bridge-mqtt:latest tagroot.io/iot-bridge-mqtt:latest
+docker push tagroot.io/iot-bridge-mqtt:latest
+if errorlevel 1 goto Error
 
 goto Done
 
